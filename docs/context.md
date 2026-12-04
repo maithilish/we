@@ -1,4 +1,4 @@
-# Session Context — `we` v2.3
+# Session Context — `we` v2.4
 
 ## 1. Current Project Objective
 
@@ -27,7 +27,7 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
     architecture.md          # full architecture doc (509 ln)
     context.md               # this file
   test/
-    run.sh                   # regression harness (960 ln, 181 assertions)
+    run.sh                   # regression harness (951 ln, 178 assertions)
   .gitignore
 ```
 
@@ -64,9 +64,6 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 - `_we_profile_func_delete <name>` — block-stripper delete
 - `_we_profile_exit_save <prof> <sid>` — EXIT trap: diffs `*.pre` vs `*.cur`, persists session-new aliases
 - `_we_session_cleanup <prof> <sid>` — removes `rc_*`, `*.pre`, `*.cur`
-- `_we_hist_sync` — `history -a` + `history -n`
-- `_we_history_install` — idempotently chains `_we_hist_sync` into `PROMPT_COMMAND` (string + array forms)
-
 ### Key data structures (in `~/.we/state/`)
 
 | file | content | lifetime |
@@ -117,6 +114,7 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 | danger check (walias/wfunc) | `bf36d10` | ✅ 144/144 |
 | walias -d / wfunc -d | `49ad763` | ✅ 162/162 |
 | bug fixes (code review) | `3c881f0` | ✅ 181/181 |
+| H1: history bash default | `8092ead` | ✅ 178/178 |
 
 ### Features implemented and working
 
@@ -126,7 +124,7 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 - Profile-to-profile switching (replace via exec, base state restore)
 - Universal base aliases/functions (inherited by all profiles)
 - Profile shadowing of base aliases (walias = persistent, plain alias = session-only)
-- Shared history (live cross-terminal via PROMPT_COMMAND)
+- History: bash default (saved on exit, loaded on startup, no per-prompt overhead)
 - Lifecycle: per-session cleanup, base cleanup on base exit, 1-day sweep
 - Name validation (rejects builtins, commands, `we`, `alias`)
 - Spaces-in-paths support
@@ -135,7 +133,7 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 
 ### Deployed state
 
-- `/home/m/.we` has **v2.2** (all A phases; v2.3 bug fixes not yet deployed)
+- `/home/m/.we` has **v2.2** (v2.3+v2.4 not yet deployed)
 - Backups: `/home/m/.we.bak.20261116-184850`, `/home/m/.we.bak.20261117-160827`, `/home/m/.we.bak.20261123-153047`
 - 21 real profiles migrated from v1
 - `~/.bashrc` sources `$HOME/.we/we`
@@ -144,12 +142,12 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 
 ## 5. Testing
 
-- **Harness**: `test/run.sh` (960 ln, 181 assertions, 30 test groups T1–T30)
+- **Harness**: `test/run.sh` (951 ln, 178 assertions, 30 test groups T1–T30)
 - **Run**: `env -i PATH="$PATH" HOME=/tmp bash test/run.sh` (exit 0 = all green)
 - **Sandbox**: `/tmp/we_sandbox` (auto-created, auto-cleaned)
 - **Method**: `env -i` for clean env; `bash --rcfile <rc> -i` for forced-interactive profile entry; inner scripts fed via stdin; output captured to file; ANSI-stripped grep for assertions
 - **Key pattern**: write results to a file, grep the file (avoids vacuous matches from command-line echo in interactive capture)
-- **Current**: 181/181 green
+- **Current**: 178/178 green
 
 | group | tests | what |
 |---|---|---|
@@ -175,8 +173,8 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 | T20 | 6 | per-profile isolation + multi-line |
 | T21 | 4 | wfunc name validation + collision |
 | T22 | 3 | profile listing excludes func files |
-| T23 | 5 | PROMPT_COMMAND chaining |
-| T24 | 3 | history flush + cross-shell sharing |
+| T23 | 3 | PROMPT_COMMAND untouched by we (H1) |
+| T24 | 2 | history bash default: saved on exit + switch (H1) |
 | T25 | 30 | danger check (hard block + confirm) |
 | T26 | 18 | walias -d / wfunc -d (delete) |
 | T27 | 9 | walias/wcd name validation (regex) |
@@ -186,12 +184,12 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 
 ## 6. Files Modified/Created
 
-- `we` — main engine script (597 ln): all core logic (entry, switch, snapshot, rcfile, lifecycle, CLI)
-- `funcs.sh` — profile tools (608 ln): walias, wcd, wfunc, danger check, persistence, exit-save, history sync
-- `install.sh` — installer (179 ln): fresh install + update with confirmation, v1 migration
-- `test/run.sh` — regression harness (960 ln): 181 assertions, 30 test groups
-- `README.md` — GitHub-ready README (205 ln): features, install, usage, AI credit
-- `docs/architecture.md` — architecture doc (503 ln): data flow, design decisions, pitfalls
+- `we` — main engine script (591 ln): all core logic (entry, switch, snapshot, rcfile, lifecycle, CLI)
+- `funcs.sh` — profile tools (578 ln): walias, wcd, wfunc, danger check, persistence, exit-save
+- `install.sh` — installer (180 ln): fresh install + update with confirmation, v1 migration
+- `test/run.sh` — regression harness (951 ln): 178 assertions, 30 test groups
+- `README.md` — GitHub-ready README (209 ln): features, install, usage, AI credit
+- `docs/architecture.md` — architecture doc (497 ln): data flow, design decisions, pitfalls
 - `docs/context.md` — this file: session bootstrap context
 - `.gitignore` — ignores `state/`, `*.bak.*`, temp files
 
@@ -247,7 +245,7 @@ Build a robust bash alias/function profile manager (`we`) that lets users create
 ## 9. Any Other Aspects
 
 - **Git repo**: `/ai/gen/we`, branch `main`, 21 commits, no remote configured.
-- **Deployed**: `/home/m/.we` has v2.2 (v2.3 bug fixes not yet deployed). 21 real profiles. `~/.bashrc` sources it.
+- **Deployed**: `/home/m/.we` has v2.2 (v2.3+v2.4 not yet deployed). 21 real profiles. `~/.bashrc` sources it.
 - **Backups**: 3 backups in `/home/m/` (`.we.bak.*`).
 - **Real profiles** (21): ai, cflow, cofi, cofiw, ctab, dbg3, foo, idea, it, itax, maths, mock, mu, music, nws, os, pos, sc, u, ub, wind.
 - **Real base aliases**: 9 in `~/.we/we_alias`.

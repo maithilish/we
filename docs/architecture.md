@@ -55,9 +55,7 @@ When `~/.bashrc` runs `source ~/.we/we`:
    base shell (they persist to `we_alias` / `we_func`).
 4. `we_alias` and `we_func` are sourced (base aliases/functions active
    everywhere).
-5. `_we_history_install` chains `_we_hist_sync` into `PROMPT_COMMAND`
-   (shared history, see below).
-6. `_we_register_all_profiles` defines a bash **function** for each existing
+5. `_we_register_all_profiles` defines a bash **function** for each existing
    profile: `foo() { we_enter 'foo'; }`. Functions are used (not aliases) so
    profile names never clash with user aliases.
 7. If the user has no `EXIT` trap, `_we_base_cleanup` is installed to remove
@@ -73,15 +71,12 @@ Typing `foo` in the base shell calls `we_enter foo`:
    lifetime of the base shell, so re-entry refreshes the same files.
 2. A **rcfile** is rendered (`state/rc_foo_<sess_sid>`) that:
    - restores the base snapshot (vars, funcs, aliases, shopt, cwd)
-   - runs `history -c` + `history -r` (shared history)
    - takes an alias baseline (`state/<sid>.pre`)
    - sources `we_foo` (profile setup) and `we_foo_alias` (persisted aliases)
    - sources `we_foo_func` (persisted functions)
    - sources `funcs.sh` (profile tools)
-   - installs `_we_hist_sync` into `PROMPT_COMMAND`
    - sets `PS1` to show `we:foo`
-   - installs an `EXIT` trap: flush history, persist new aliases, clean up
-     session files
+   - installs an `EXIT` trap: persist new aliases, clean up session files
 3. A **child bash** is started: `bash --rcfile <rcfile>`. If stdin is not a
    terminal (pipes, tests), `-i` is added to force interactive mode so
    `--rcfile` is honoured.
@@ -206,31 +201,21 @@ venv/bin/activate`, `echo` banners, etc. The user edits it freely.
 
 ---
 
-## Shared history (A2)
+## History (bash default)
 
-All `we`-managed shells share one `$HISTFILE` (default `~/.bash_history`).
+`we` uses bash's built-in history behavior. No per-prompt overhead, no
+live cross-terminal sharing.
 
-**Mechanism:**
+- **Startup**: bash reads `$HISTFILE` into memory (built-in).
+- **During session**: commands are kept in memory only.
+- **Profile exit**: bash appends the session's commands to `$HISTFILE`
+  (built-in exit write).
+- **Profile switch (exec)**: `history -a` flushes the outgoing shell's
+  commands before `exec`, because `exec` replaces the process without
+  running the `EXIT` trap. This is the `we`-equivalent of "save on close".
 
-- `_we_hist_sync` runs `history -a` (append new lines to file) +
-  `history -n` (read lines added by other shells). Chained into
-  `PROMPT_COMMAND` via `_we_history_install` (idempotent, handles both
-  string and array forms, never clobbers an existing `PROMPT_COMMAND`).
-- At profile startup: `history -c` (clear the stale in-memory history that
-  bash loaded from the default `HISTFILE` at process start) + `history -r`
-  (load the full shared history).
-- Before `exec`-based switching and on profile exit: `history -a` flushes
-  the outgoing shell's commands.
-
-**Non-intrusive**: only adds per-prompt `history` builtin calls. Never
-touches parsing, expansion, execution, `HISTSIZE`, `HISTFILESIZE`, or
+`we` does not modify `PROMPT_COMMAND`, `HISTSIZE`, `HISTFILESIZE`, or
 `HISTCONTROL`.
-
-**Key insight**: the live cross-terminal sharing works via `history -n` in
-`_we_hist_sync` (called at every prompt), not via `history -r` (which is
-only a one-time bulk load at startup). This means a command typed in one
-terminal appears in another terminal's history at the next prompt, even
-without a profile entry/exit.
 
 ---
 
@@ -457,7 +442,7 @@ the builtin, making `cd` unusable.
 
 ## Testing
 
-The test harness (`test/run.sh`) runs 181 assertions across 30 test groups
+The test harness (`test/run.sh`) runs 178 assertions across 30 test groups
 (T1–T30) in a sandbox under `/tmp`. It uses `env -i` for a clean
 environment and `bash --rcfile -i` for forced-interactive profile entry.
 
@@ -487,8 +472,8 @@ Key test groups:
 | T20 | per-profile isolation + multi-line body |
 | T21 | wfunc name validation + profile collision |
 | T22 | profile listing excludes func files |
-| T23 | PROMPT_COMMAND chaining (A2) |
-| T24 | history flush + cross-shell sharing (A2) |
+| T23 | PROMPT_COMMAND untouched by we (H1) |
+| T24 | history bash default: saved on exit + switch (H1) |
 | T25 | danger check (hard block + confirm) |
 | T26 | walias -d / wfunc -d (delete) |
 | T27 | walias/wcd name validation (regex) |
@@ -508,3 +493,4 @@ Run: `bash test/run.sh` (exit 0 = all green).
 | 2.1 | edge cases & hardening (extglob fix, name validation, state sweep) |
 | 2.2 | A0 (universal base walias), A1 (wfunc), A2 (shared history) |
 | 2.3 | danger check, walias -d / wfunc -d, bug fixes (del func file, name validation, rm ~/*) |
+| 2.4 | H1+H2: history migrated to bash default (removed live sync, per-prompt overhead) |

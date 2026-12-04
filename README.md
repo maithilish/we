@@ -52,10 +52,9 @@ Base-shell aliases and functions are inherited by every profile.
   shell state, and `exit` goes to the base (not back to the previous profile).
 - **Universal base aliases/functions** — a `walias` or `wfunc` in the base
   shell is inherited by every profile and survives switches.
-- **Shared history** — all `we`-managed shells share one `$HISTFILE`.
-  Commands typed in any profile appear in the base shell and every other
-  terminal at the next prompt. Live cross-terminal sync via
-  `PROMPT_COMMAND` (never clobbers an existing one).
+- **History: bash default** — history is saved on exit and loaded on
+  startup, exactly like a normal bash terminal. No per-prompt overhead,
+  no `PROMPT_COMMAND` modification.
 - **Safe lifecycle** — per-session cleanup on exit, base-snapshot cleanup on
   base-shell exit, 1-day sweep as backstop. Never clobbers a user's `EXIT`
   trap.
@@ -177,7 +176,7 @@ design decisions, and pitfalls.
 - A profile subshell does **not** read `~/.bashrc` or `/etc/bash.bashrc` —
   it only sees what it inherited from your shell plus its own files.
 - `WE_DIR` can be set before sourcing to relocate the data directory.
-- Shared history reuses your existing `$HISTFILE`; it does not create a
+- History reuses your existing `$HISTFILE`; it does not create a
   separate file.
 - The engine is two files (`we` + `funcs.sh`). No dependencies beyond bash.
 
@@ -189,7 +188,7 @@ design decisions, and pitfalls.
 bash test/run.sh
 ```
 
-181 assertions across 30 test groups. Runs in a sandbox under `/tmp`; does
+178 assertions across 30 test groups. Runs in a sandbox under `/tmp`; does
 not touch your real `~/.we`.
 
 ---
